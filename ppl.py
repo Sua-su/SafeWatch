@@ -3,7 +3,8 @@ SafeWatch - 작업자 안전 + 공장 화재 감지 / 경고등(릴레이) 제�
 1) 사람 안전: 안전모 '와' 안전조끼를 둘 다 착용해야 정상(OK).
    둘 중 하나라도 없으면 경고등을 켠다.
 2) 공장 안전: 불꽃(라이터 불 포함)이나 연기가 보이면 경고등을 켠다.
-   화재 모델(FIRE_MODEL_PATH)이 없으면 사람 안전 감지만 동작한다.
+- 두 모델 중 있는 것만 동작한다 (PPE 모델이 없으면 화재 감지만, 화재 모델이 없으면 PPE 감지만).
+  모델 경로와 violations/ 폴더는 이 파일이 있는 폴더 기준이라 어디서 실행해도 된다.
 - 경고가 켜질 때 사진과 시간을 violations/ 폴더에 저장한다.
 - 처음 설치 (라즈베리파이):
         git clone https://github.com/Sua-su/SafeWatch.git ~/SafeWatch
@@ -22,12 +23,14 @@ from pathlib import Path
 import cv2
 from ultralytics import YOLO
 
+BASE_DIR = Path(__file__).resolve().parent   # 이 파일이 있는 폴더 (모델/기록 경로의 기준)
+
 # ===== 설정 =====
 CAMERA = 0                        # 웹캠 번호 (/dev/video0)
 IMGSZ = 640                       # 입력 크기
 
 # --- 사람 안전 (PPE) ---
-PPE_MODEL_PATH = "ppe_n_ncnn_model"   # 학습한 모델 (NCNN 변환본). ppe_n.pt / ppe_s.pt도 가능
+PPE_MODEL_PATH = BASE_DIR / "ppe_n_ncnn_model"   # 학습한 모델 (NCNN 변환본). ppe_n.pt / ppe_s.pt도 가능
 
 # 클래스별 최소 확신도 (착용 장비는 조금 낮게 잡아야 놓치지 않음)
 CONF_TABLE = {
@@ -42,7 +45,7 @@ PPE_ON_FRAMES = 5                 # 연속 몇 프레임 위반이면 경고등 
 PPE_OFF_FRAMES = 15               # 연속 몇 프레임 정상이면 경고등 OFF
 
 # --- 공장 안전 (화재/연기) ---
-FIRE_MODEL_PATH = "fire_n_ncnn_model" # 화재/연기 모델 (NCNN 변환본). fire_n.pt도 가능
+FIRE_MODEL_PATH = BASE_DIR / "fire_n_ncnn_model"  # 화재/연기 모델 (NCNN 변환본). fire_n.pt도 가능
 
 # 모델의 클래스 이름(소문자) -> 경고 이유. 모델마다 이름이 다르면 여기에 추가
 FIRE_CLASSES = {
@@ -61,7 +64,7 @@ RELAY_PIN = 17                    # PPE 경고 릴레이 GPIO 번호 (11번 핀)
 FIRE_RELAY_PIN = 17               # 화재 경고 릴레이 GPIO 번호 (같은 경고등이면 RELAY_PIN과 동일)
 RELAY_ON_HIGH = True              # 'pinctrl set 17 op dh'에서 켜졌으면 True
 
-LOG_DIR = Path("violations")      # 위반 사진/기록 저장 폴더
+LOG_DIR = BASE_DIR / "violations" # 위반 사진/기록 저장 폴더
 SNAPSHOT_INTERVAL = 10            # 경고가 계속될 때 몇 초마다 사진을 추가로 저장할지
 # =================
 
@@ -178,11 +181,23 @@ def check_fire(result, names):
     return bool(reasons), reasons
 
 
-def load_fire_model():
-    if not Path(FIRE_MODEL_PATH).exists():
-        print(f"화재 모델({FIRE_MODEL_PATH})이 없어 사람 안전 감지만 실행합니다.")
+def load_ppe_model():
+    if not PPE_MODEL_PATH.exists():
+        print(f"PPE 모델({PPE_MODEL_PATH.name})이 없어 사람 안전 감지를 건너뜁니다.")
         return None, []
-    model = YOLO(FIRE_MODEL_PATH)
+    model = YOLO(str(PPE_MODEL_PATH))
+    ids = [i for i, n in model.names.items() if n in CONF_TABLE]
+    if not ids:
+        print(f"PPE 모델 클래스 {list(model.names.values())} 중 CONF_TABLE과 맞는 이름이 없습니다.")
+        return None, []
+    return model, ids
+
+
+def load_fire_model():
+    if not FIRE_MODEL_PATH.exists():
+        print(f"화재 모델({FIRE_MODEL_PATH.name})이 없어 화재 감지를 건너뜁니다.")
+        return None, []
+    model = YOLO(str(FIRE_MODEL_PATH))
     ids = [i for i, n in model.names.items() if n.lower() in FIRE_CLASSES]
     if not ids:
         print(f"화재 모델 클래스 {list(model.names.values())} 중 FIRE_CLASSES와 맞는 이름이 없습니다.")
@@ -201,13 +216,15 @@ def save_snapshot(view, kind, reasons, writer, f):
 
 
 def main():
-    ppe_model = YOLO(PPE_MODEL_PATH)
-    ppe_names = ppe_model.names
-    ppe_ids = [i for i, n in ppe_names.items() if n in CONF_TABLE]
+    ppe_model, ppe_ids = load_ppe_model()
     ppe_min_conf = min(CONF_TABLE.values())
 
     fire_model, fire_ids = load_fire_model()
     fire_min_conf = min(FIRE_CONF.values())
+
+    if ppe_model is None and fire_model is None:
+        print("사용할 모델이 하나도 없습니다. 모델 폴더를 ppl.py와 같은 폴더에 두세요.")
+        return
 
     cap = cv2.VideoCapture(CAMERA)
     if not cap.isOpened():
@@ -242,16 +259,20 @@ def main():
 
             t0 = time.time()
 
+            events = []
+
             # --- 사람 안전 ---
-            ppe_result = ppe_model.predict(frame, imgsz=IMGSZ, conf=ppe_min_conf,
-                                           classes=ppe_ids, verbose=False)[0]
-            dets = []
-            for c, cf, xyxy in zip(ppe_result.boxes.cls, ppe_result.boxes.conf,
-                                   ppe_result.boxes.xyxy):
-                n = ppe_names[int(c)]
-                if float(cf) >= CONF_TABLE[n]:
-                    dets.append((n, xyxy.tolist()))
-            events = [(ppe_alarm, ppe_alarm.update(*check_violation(dets)))]
+            ppe_result = None
+            if ppe_model is not None:
+                ppe_result = ppe_model.predict(frame, imgsz=IMGSZ, conf=ppe_min_conf,
+                                               classes=ppe_ids, verbose=False)[0]
+                dets = []
+                for c, cf, xyxy in zip(ppe_result.boxes.cls, ppe_result.boxes.conf,
+                                       ppe_result.boxes.xyxy):
+                    n = ppe_model.names[int(c)]
+                    if float(cf) >= CONF_TABLE[n]:
+                        dets.append((n, xyxy.tolist()))
+                events.append((ppe_alarm, ppe_alarm.update(*check_violation(dets))))
 
             # --- 공장 안전 (화재/연기) ---
             if fire_model is not None and frame_no % FIRE_EVERY == 0:
@@ -262,7 +283,7 @@ def main():
 
             ms = (time.time() - t0) * 1000
 
-            view = ppe_result.plot()
+            view = ppe_result.plot() if ppe_result is not None else frame.copy()
             if fire_result is not None:
                 view = fire_result.plot(img=view)
 
