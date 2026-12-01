@@ -14,11 +14,13 @@
      - 클래스: 0=smoke, 1=fire
 - 위반 시 GPIO 17 릴레이(`pinctrl`)로 경고등 ON, `violations/`에 사진과 `log.csv` 기록.
 - **실제 실행 환경은 라즈베리파이(64bit Raspberry Pi OS)**. 개발 PC는 코드 수정·모델 학습용.
-- 라즈베리파이 접속/실행 정보 (같은 Wi-Fi에서):
+- 라즈베리파이 접속/실행 정보 (같은 네트워크에서):
   - SSH: `ssh pbl-pi@192.168.0.10`
-  - 설치 폴더는 `~/safety` (저장소를 이 이름으로 clone). 실행: `cd ~/safety && source venv/bin/activate && DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py`
-  - 위반 사진 가져오기 (PC PowerShell): `scp -r pbl-pi@192.168.0.10:~/safety/violations $HOME\Downloads\` → `start $HOME\Downloads\violations`
-  - 메인 스크립트 이름은 파이에서 쓰던 이름에 맞춰 `ppl.py` → `safety_alarm.py`로 바꿈 (2026-12-01)
+  - 설치 폴더는 `~/SafeWatch`. 실행: `cd ~/SafeWatch && source venv/bin/activate && DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py`
+  - **`~/safety`는 다른 사람이 PPE(안전모·조끼) 테스트에 쓰는 폴더라 절대 덮어쓰거나 지우지 말 것.** PPE 모델이 필요하면 거기서 복사만 해 올 것.
+  - 같은 파이에서 돌리므로 `~/safety` 프로그램과 동시에 실행하지 말 것 (웹캠 /dev/video0과 GPIO 17 릴레이를 함께 씀).
+  - 위반 사진 가져오기 (PC PowerShell): `scp -r pbl-pi@192.168.0.10:~/SafeWatch/violations $HOME\Downloads\` → `start $HOME\Downloads\violations`
+  - 메인 스크립트 이름은 `ppl.py` → `safety_alarm.py`로 바꿈 (2026-12-01, 파이에서 쓰던 명령 형식에 맞춤)
 - `requirements.txt`는 라즈베리파이용. `requirements-mac.txt`는 이전 Intel Mac 전용(torch 2.2.2 고정)이니 다른 컴퓨터에서는 쓰지 말 것.
 - 모델 가중치(`.pt`, `*_ncnn_model/`)와 `runs/`는 git에 올리는 방침 (.gitignore에서 일부러 뺐음).
 
