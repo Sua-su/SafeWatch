@@ -7,11 +7,11 @@ SafeWatch - 작업자 안전 + 공장 화재 감지 / 경고등(릴레이) 제�
   모델 경로와 violations/ 폴더는 이 파일이 있는 폴더 기준이라 어디서 실행해도 된다.
 - 경고가 켜질 때 사진과 시간을 violations/ 폴더에 저장한다.
 - 처음 설치 (라즈베리파이):
-        git clone https://github.com/Sua-su/SafeWatch.git ~/SafeWatch
-        cd ~/SafeWatch && python3 -m venv venv && source venv/bin/activate
+        git clone https://github.com/Sua-su/SafeWatch.git ~/safety
+        cd ~/safety && python3 -m venv venv && source venv/bin/activate
         pip install -r requirements.txt
-- 실행: cd ~/SafeWatch && source venv/bin/activate
-        DISPLAY=:0 QT_QPA_PLATFORM=xcb python ppl.py
+- 실행: cd ~/safety && source venv/bin/activate
+        DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py
 - 종료: 영상 창에서 q 키, 또는 터미널에서 Ctrl + C
 """
 import csv
@@ -223,7 +223,7 @@ def main():
     fire_min_conf = min(FIRE_CONF.values())
 
     if ppe_model is None and fire_model is None:
-        print("사용할 모델이 하나도 없습니다. 모델 폴더를 ppl.py와 같은 폴더에 두세요.")
+        print("사용할 모델이 하나도 없습니다. 모델 폴더를 safety_alarm.py와 같은 폴더에 두세요.")
         return
 
     cap = cv2.VideoCapture(CAMERA)

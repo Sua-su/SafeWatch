@@ -4,7 +4,7 @@
 - 데이터셋: D-Fire (Kaggle: sayedgamal99/smoke-fire-detection-yolo, 약 3.1GB, CC0)
   클래스: 0 = smoke, 1 = fire
 - 결과물: 저장소 루트에 fire_n.pt 와 fire_n_ncnn_model/ 을 만든다.
-  (ppl.py 의 FIRE_MODEL_PATH 가 바로 이 이름을 사용)
+  (safety_alarm.py 의 FIRE_MODEL_PATH 가 바로 이 이름을 사용)
 
 GPU가 있는 곳(Google Colab 등)에서 실행하는 것을 권장.
 CPU만 있는 PC나 라즈베리파이에서는 전체 학습에 며칠이 걸린다.
@@ -100,7 +100,7 @@ def main():
         print(f'  python -c "from ultralytics import YOLO; YOLO(\'{out_pt.name}\').export(format=\'ncnn\', imgsz={args.imgsz})"')
         return
     print(f"NCNN 변환 완료: {ncnn_dir}")
-    print("ppl.py 와 같은 폴더에 fire_n_ncnn_model/ 이 있으면 화재 감지가 켜집니다.")
+    print("safety_alarm.py 와 같은 폴더에 fire_n_ncnn_model/ 이 있으면 화재 감지가 켜집니다.")
 
 
 if __name__ == "__main__":

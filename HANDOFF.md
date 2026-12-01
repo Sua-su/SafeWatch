@@ -14,20 +14,25 @@
      - 클래스: 0=smoke, 1=fire
 - 위반 시 GPIO 17 릴레이(`pinctrl`)로 경고등 ON, `violations/`에 사진과 `log.csv` 기록.
 - **실제 실행 환경은 라즈베리파이(64bit Raspberry Pi OS)**. 개발 PC는 코드 수정·모델 학습용.
+- 라즈베리파이 접속/실행 정보 (같은 Wi-Fi에서):
+  - SSH: `ssh pbl-pi@192.168.0.10`
+  - 설치 폴더는 `~/safety` (저장소를 이 이름으로 clone). 실행: `cd ~/safety && source venv/bin/activate && DISPLAY=:0 QT_QPA_PLATFORM=xcb python safety_alarm.py`
+  - 위반 사진 가져오기 (PC PowerShell): `scp -r pbl-pi@192.168.0.10:~/safety/violations $HOME\Downloads\` → `start $HOME\Downloads\violations`
+  - 메인 스크립트 이름은 파이에서 쓰던 이름에 맞춰 `ppl.py` → `safety_alarm.py`로 바꿈 (2026-12-01)
 - `requirements.txt`는 라즈베리파이용. `requirements-mac.txt`는 이전 Intel Mac 전용(torch 2.2.2 고정)이니 다른 컴퓨터에서는 쓰지 말 것.
 - 모델 가중치(`.pt`, `*_ncnn_model/`)와 `runs/`는 git에 올리는 방침 (.gitignore에서 일부러 뺐음).
 
 ## 파일
 | 파일 | 내용 |
 |---|---|
-| `ppl.py` | 메인 프로그램. PPE + 화재 감지, 경보 2개(PPE 5프레임 ON/15프레임 OFF, 화재 3프레임 ON/30프레임 OFF), 릴레이, 기록. 두 모델 중 있는 것만 동작 |
-| `fire_n.pt`, `fire_n_ncnn_model/` | 학습 완료된 화재/연기 모델 (ppl.py와 같은 폴더에 있어야 함) |
+| `safety_alarm.py` | 메인 프로그램. PPE + 화재 감지, 경보 2개(PPE 5프레임 ON/15프레임 OFF, 화재 3프레임 ON/30프레임 OFF), 릴레이, 기록. 두 모델 중 있는 것만 동작 |
+| `fire_n.pt`, `fire_n_ncnn_model/` | 학습 완료된 화재/연기 모델 (safety_alarm.py와 같은 폴더에 있어야 함) |
 | `runs/detect/fire_n/results.csv` | 화재 모델 학습 기록 (epoch별 지표) |
 | `training/train_fire.py` | Kaggle D-Fire 데이터셋을 kagglehub로 받아 `yolo26n.pt`로 학습 → 저장소 루트에 `fire_n.pt` + `fire_n_ncnn_model/` 생성 |
 | `training/train_fire_colab.ipynb` | GPU가 없을 때 Google Colab에서 학습하는 노트북 |
 
 ## 지금까지 한 것
-- `ppl.py`에 화재/연기 감지 추가 완료. `pinctrl`이 없는 PC에서는 릴레이 제어만 건너뜀.
+- `safety_alarm.py`에 화재/연기 감지 추가 완료. `pinctrl`이 없는 PC에서는 릴레이 제어만 건너뜀.
 - 데이터셋: D-Fire (`sayedgamal99/smoke-fire-detection-yolo`, 2.84GB, CC0). train 14,122 / val 3,099 / test 4,306장. Kaggle 로그인 없이 받아짐.
 - 이전 Intel Mac(torch 2.2.2)에서는 NCNN 변환이 실패했음 (`KeyError: 'feats'`, pnnx `FileNotFoundError`) → 환경 문제였음.
 - **화재 모델 본 학습 완료 (2026-11-26, Google Colab GPU)**
@@ -35,13 +40,13 @@
   - val 최고 mAP50 0.787 / mAP50-95 0.464 (52 epoch), 마지막 epoch P 0.788 / R 0.719
   - Colab에서는 NCNN 변환 성공 (`end2end: false`, 입력 640 고정)
   - 결과물: `fire_n.pt`, `fire_n_ncnn_model/`, `runs/detect/fire_n/results.csv` → 저장소 루트에 배치해서 커밋함
-- 2026-12-01 `ppl.py` 수정
+- 2026-12-01 `safety_alarm.py` 수정
   - PPE 모델이 없어도 죽지 않고 화재 감지만 동작 (둘 다 없으면 안내 후 종료)
-  - 모델 경로와 `violations/`를 `ppl.py`가 있는 폴더 기준으로 변경 (어느 위치에서 실행해도 됨)
+  - 모델 경로와 `violations/`를 `safety_alarm.py`가 있는 폴더 기준으로 변경 (어느 위치에서 실행해도 됨)
 - 카메라는 **USB 웹캠** (`cv2.VideoCapture(0)`, CSI 카메라/picamera2는 쓰지 않음).
 
 ## 해야 할 것
-1. 라즈베리파이에서 `git pull` 후 `ppl.py` 실행해 화재 모델이 실제로 로드·감지되는지 확인 (라이터 불, 연기로 테스트).
+1. 라즈베리파이에서 `git pull` 후 `safety_alarm.py` 실행해 화재 모델이 실제로 로드·감지되는지 확인 (라이터 불, 연기로 테스트).
    - 개발 PC(Windows)에는 Python이 없어 아직 실행 테스트는 못 했음.
 2. 파이에서 속도(화면 왼쪽 위 ms) 확인. 느리면:
    - `FIRE_EVERY`를 2~3으로 올리기
